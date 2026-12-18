@@ -3,6 +3,14 @@
 class Tekitof {
     constructor(container) {
         this.container = container;
+        // 文字列ソート用。巻数などの数字は数として比べる（"2" < "10"）。ひらがなとカタカナを混ぜて並べる (since v1.1.0)
+        this.collator = new Intl.Collator('ja', { numeric: true });
+    }
+
+    //// キーワード照合用の正規化 (since v1.1.0)
+    // 全角英数を半角に（NFKC）、大文字を小文字にそろえる。"SF" で "ＳＦ" や "sf" も当たる
+    __tkt_norm(s) {
+        return String(s).normalize('NFKC').toLowerCase();
     }
 
     //// filter keyword
@@ -15,8 +23,9 @@ class Tekitof {
         const container = this.container;
         const res = /^[-](.+)$/.exec(query);
         if (res) query = res[1];
+        query = this.__tkt_norm(query);
         return Array.from(container.children).map(e => {
-            let judge = Array.from(e.querySelectorAll(sel)).map(e => e.textContent.indexOf(query) >= 0 ? 1 : 0).reduce((r, v) => r || v, 0);
+            let judge = Array.from(e.querySelectorAll(sel)).map(e => this.__tkt_norm(e.textContent).indexOf(query) >= 0 ? 1 : 0).reduce((r, v) => r || v, 0);
             if (res) judge = 1 - judge;
             const current_val = e.style.display === "none" ? 0 : 1;
             const result_val = this.__tkt_filter_logic_ope(judge, current_val, logic);
@@ -31,11 +40,12 @@ class Tekitof {
         const qs = query.split(sep).map(s => s.replace(/^[\s　]+|[\s　]+$/g, '')).filter(s => s.length > 0);
         //console.log(qs, and_or);
         return Array.from(container.children).map(e => {
+            const texts = Array.from(e.querySelectorAll(sel)).map(e => this.__tkt_norm(e.textContent));
             const match_num = qs.map(q => {
                 const res = /^[-](.+)$/.exec(q);
                 if (res) q = res[1];
-                q = q.replace(/^"(.+)"$/g, "$1");
-                let judge = Array.from(e.querySelectorAll(sel)).map(e => e.textContent.indexOf(q) >= 0 ? 1 : 0).reduce((r, v) => r || v, 0);
+                q = this.__tkt_norm(q.replace(/^"(.+)"$/g, "$1"));
+                let judge = texts.map(t => t.indexOf(q) >= 0 ? 1 : 0).reduce((r, v) => r || v, 0);
                 if (res) judge = 1 - judge;
                 return judge;
             }).reduce((r, v) => r + v, 0);
@@ -94,7 +104,7 @@ class Tekitof {
                 if (mode == 'num') value = Number(value);
                 return { dom: e, value: value };
             })
-            .sort((a,b) => (a.value == b.value) ? 0 : ((a.value < b.value) ? -1 : 1) * direction)
+            .sort((a,b) => this.__tkt_cmp(a.value, b.value, mode) * direction)
             .forEach(v => container.appendChild(v.dom));
     }
 
@@ -114,8 +124,15 @@ class Tekitof {
                 if (mode == 'num') value = Number(value);
                 return { dom: e, value: value };
             })
-            .sort((a,b) => (a.value == b.value) ? 0 : ((a.value < b.value) ? -1 : 1) * direction)
+            .sort((a,b) => this.__tkt_cmp(a.value, b.value, mode) * direction)
             .forEach(v => container.appendChild(v.dom));
+    }
+
+    //// ソートの比較 (since v1.1.0)
+    // 'num' は数の大小。'str' は日本語の順（Intl.Collator、数字は数として）
+    __tkt_cmp(a, b, mode) {
+        if (mode == 'num') return (a == b) ? 0 : ((a < b) ? -1 : 1);
+        return this.collator.compare(a, b);
     }
 
     //// 表示されているのをカウント

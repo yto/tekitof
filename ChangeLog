@@ -1,3 +1,8 @@
+2026-12-18  Claude Code  <noreply at anthropic.com>
+
+	* tekitof.js (filter_keyword, filter_keywords): 探す語と本文の両方を NFKC で正規化し、小文字にそろえてから照合するようにした。"SF" で全角の "ＳＦ" や "sf" も当たる。version 1.1.0。
+	* tekitof.js (sort_by_attr, sort_by_text): 'str' のときは Intl.Collator('ja', { numeric: true }) で比べるようにした。巻数が数の順 ("2" < "10") に並び、ひらがなとカタカナが混ざって並ぶ。'num' は今までどおり。
+
 2024-06-24  Tatsuwo  <yto at example.com>
 
 	* memo:
